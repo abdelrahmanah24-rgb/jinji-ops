@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>تشغيل مطعم جينجي</title>
+<meta name="theme-color" content="#2a1c14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -130,15 +135,30 @@ pre{background:var(--bg);border-radius:8px;padding:10px;font-size:13px;direction
 @media(max-width:760px){#vsum{grid-template-columns:1fr 1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:1fr}.result{grid-template-columns:1fr 1fr}.act{grid-template-columns:1fr 1fr}.act>div:first-child{grid-column:1/-1}}
 @media(max-width:600px){.top{grid-template-columns:1fr;justify-items:center}.top>div:first-child{width:100%}}
 @media(prefers-reduced-motion:reduce){.ring{transition:none}}
+header{position:relative}
+.inst{position:absolute;top:16px;left:max(5vw,16px);min-height:40px;padding:0 14px;border-radius:9px;border:1px solid #fff5;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.supbox{background:var(--bg);border-radius:10px;padding:12px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.supbox b{font-size:16px}.supbox small{color:var(--mute);display:block}
+#printarea{display:none}
+@media print{
+  body{background:#fff;color:#000}
+  body>*:not(#printarea){display:none!important}
+  #printarea{display:block;font:11pt/1.5 Cairo,Tahoma,sans-serif;color:#000}
+  #printarea h1{font-size:18pt;margin:0 0 4px}#printarea h3{font-size:12pt;margin:14px 0 4px}
+  #printarea table{width:100%;border-collapse:collapse}#printarea td,#printarea th{border:1px solid #bbb;padding:4px 6px;font-size:10.5pt;text-align:start}
+  #printarea .f{color:#b00;font-weight:700}
+}
 </style>
 </head>
 <body>
 <header>
+  <button class="inst" id="inst" hidden>تثبيت كتطبيق</button>
   <h1>تشغيل مطعم جينجي</h1>
   <p>وصفات جينجي وعروض الموردين ومبيعات النظام · المشتريات والتكلفة والتسعير وتحليل المنيو وزيارات الفروع</p>
   <nav class="tabs">
     <button data-tab="erp">لوحة التحكم</button>
     <button data-tab="buy">المشتريات</button>
+    <button data-tab="ord">الطلبيات</button>
     <button data-tab="sup">الموردين</button>
     <button data-tab="opx">المستلزمات والنظافة</button>
     <button data-tab="recs">الوصفات</button>
@@ -147,6 +167,7 @@ pre{background:var(--bg);border-radius:8px;padding:10px;font-size:13px;direction
     <button data-tab="pos">مقارنة النظام</button>
     <button data-tab="rcmp">مطابقة الوصفات</button>
     <button data-tab="var">النظري والفعلي</button>
+    <button data-tab="waste">الهدر</button>
     <button data-tab="pnl">الأرباح والخسائر</button>
     <button data-tab="visit">زيارات الفروع</button>
   </nav>
@@ -401,8 +422,63 @@ pre{background:var(--bg);border-radius:8px;padding:10px;font-size:13px;direction
       <div><label for="vt">إلى</label><input id="vt" type="date"></div>
     </div>
     <div class="result" id="vsum"></div>
-    <div class="scroll"><table><thead><tr><th>المادة</th><th>الوحدة</th><th class="n">أول المدة</th><th class="n">مشتريات</th><th class="n">آخر المدة</th><th class="n">فعلي</th><th class="n">نظري</th><th class="n">الفرق</th><th class="n">قيمة الفرق</th><th class="n">%</th></tr></thead><tbody id="vb"></tbody></table></div>
-    <p class="hint" style="margin-top:10px">الفرق الموجب يعني استهلاك أكتر من المفروض: هدر، أو حصص أكبر من الوصفة، أو تسريب، أو مبيعات مش متسجلة.</p>
+    <div class="scroll"><table><thead><tr><th>المادة</th><th>الوحدة</th><th class="n">أول المدة</th><th class="n">مشتريات</th><th class="n">آخر المدة</th><th class="n">فعلي</th><th class="n">نظري</th><th class="n">الفرق</th><th class="n">هدر مسجل</th><th class="n">غير مفسّر</th><th class="n">قيمة غير المفسّر</th><th class="n">%</th></tr></thead><tbody id="vb"></tbody></table></div>
+    <p class="hint" style="margin-top:10px">الهدر المسجل في نفس الفترة بيتخصم من الفرق. غير المفسّر الموجب يعني استهلاك أكتر من المفروض: حصص أكبر من الوصفة، أو هدر مش متسجل، أو تسريب، أو مبيعات مش متسجلة.</p>
+  </div>
+</section>
+
+<!-- الطلبيات -->
+<section id="t-ord" hidden>
+  <div class="card">
+    <h2>الطلبية المقترحة</h2>
+    <p class="hint">الاستهلاك اليومي = مشتريات فودكس من المادة في آخر الفترة المختارة ÷ عدد الأيام (لأن مفيش جرد يومي مسجل). اكتب المخزون الموجود دلوقتي بوحدة المادة، والأداة بتحسب الكمية المطلوبة عشان تغطي الأيام اللي تحددها ومعاها نسبة أمان. المورد هو آخر مورد اتشرى منه على فودكس، ولو فيه عرض سعر أرخص بيظهر تحته.</p>
+    <div class="grid">
+      <div><label for="ohist">احسب الاستهلاك من آخر (يوم)</label><input id="ohist" type="number" min="1" step="1" inputmode="numeric"></div>
+      <div><label for="ocov">الطلبية تغطي (يوم)</label><input id="ocov" type="number" min="1" step="1" inputmode="numeric"></div>
+      <div><label for="osafe">نسبة أمان %</label><input id="osafe" type="number" min="0" step="1" inputmode="numeric"></div>
+      <div><label for="oq">بحث</label><input id="oq" placeholder="اسم المادة"></div>
+    </div>
+    <p class="hint" id="orange" style="margin-top:10px"></p>
+    <div class="result" id="osum2" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+    <div class="bar"><button class="btn" id="oclr">مسح المخزون المكتوب</button><button class="btn" id="ocpall">نسخ كل الطلبيات</button></div>
+    <div class="msg" id="mord"></div>
+    <div class="scroll"><table><thead><tr><th>المادة</th><th>الوحدة</th><th class="n">استهلاك يومي</th><th class="n">المخزون الحالي</th><th class="n">المطلوب للتغطية</th><th class="n">الكمية المقترحة</th><th>المورد</th><th class="n">التكلفة التقديرية</th></tr></thead><tbody id="otb2"></tbody></table></div>
+  </div>
+  <div class="card"><h2>الطلبيات حسب المورد</h2><p class="hint">كل مورد بطلبيته جاهزة للنسخ والإرسال على الواتساب.</p><div id="osups"></div></div>
+</section>
+
+<!-- الهدر -->
+<section id="t-waste" hidden>
+  <div class="card">
+    <h2>سجل الهدر</h2>
+    <p class="hint">سجّل الهدر بوحدة المادة (كجم، لتر، حبة). القيمة بتتحسب من سعر الشراء المعتمد. الهدر المسجل بيظهر في "النظري والفعلي" كجزء مفسَّر من الفرق.</p>
+    <div class="grid">
+      <div><label for="wmat">المادة</label><input id="wmat" list="wml" placeholder="اكتب اسم المادة"><datalist id="wml"></datalist></div>
+      <div><label for="wqty">الكمية (<span id="wu">—</span>)</label><input id="wqty" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div><label for="wreason">السبب</label><select id="wreason"></select></div>
+      <div><label for="wdate">التاريخ</label><input id="wdate" type="date"></div>
+      <div style="grid-column:span 2"><label for="wbr">الفرع / القسم</label><input id="wbr" list="wbrl"><datalist id="wbrl"></datalist></div>
+      <div style="grid-column:span 2"><label for="wnote">ملاحظة</label><input id="wnote"></div>
+    </div>
+    <div class="bar" style="margin-top:10px"><button class="btn main" id="wadd">تسجيل الهدر</button></div>
+    <div class="msg" id="mwaste"></div>
+  </div>
+  <div class="card">
+    <h2>تحليل الهدر</h2>
+    <div class="grid" style="margin-bottom:12px">
+      <div><label for="wf">من</label><input id="wf" type="date"></div>
+      <div><label for="wt">إلى</label><input id="wt" type="date"></div>
+      <div style="grid-column:span 2"><label for="wbf">الفرع / القسم</label><select id="wbf"></select></div>
+    </div>
+    <div class="result" id="wsum"></div>
+    <div class="g2">
+      <div><h3>حسب السبب</h3><div class="scroll"><table><thead><tr><th>السبب</th><th class="n">القيمة</th><th>النسبة</th></tr></thead><tbody id="wbyr"></tbody></table></div></div>
+      <div><h3>حسب المادة</h3><div class="scroll"><table><thead><tr><th>المادة</th><th class="n">الكمية</th><th class="n">القيمة</th></tr></thead><tbody id="wbym"></tbody></table></div></div>
+    </div>
+    <div class="bar" style="margin-top:12px"><button class="btn" id="wcp">نسخ التقرير (واتساب)</button></div>
+    <details><summary>سجل الهدر (<span id="wcount">0</span>)</summary>
+      <div class="scroll"><table><thead><tr><th>التاريخ</th><th>المادة</th><th class="n">الكمية</th><th>السبب</th><th>الفرع</th><th class="n">القيمة</th><th></th></tr></thead><tbody id="wlog"></tbody></table></div>
+    </details>
   </div>
 </section>
 
@@ -433,7 +509,7 @@ pre{background:var(--bg);border-radius:8px;padding:10px;font-size:13px;direction
       <label for="vsumtxt">ملاحظات عامة</label>
       <textarea id="vsumtxt" rows="3"></textarea>
       <p class="hint" style="margin-top:8px">كل بند غير مطابق بيتحول لإجراء تصحيحي لما تحفظ الزيارة.</p>
-      <div class="bar"><button class="btn main" id="vsave">حفظ الزيارة</button><button class="btn" id="vcopy">نسخ التقرير (واتساب)</button><button class="btn" id="vreset">زيارة جديدة</button></div>
+      <div class="bar"><button class="btn main" id="vsave">حفظ الزيارة</button><button class="btn" id="vcopy">نسخ التقرير (واتساب)</button><button class="btn" id="vprint">طباعة / PDF</button><button class="btn" id="vreset">زيارة جديدة</button></div>
       <div class="msg" id="vmsg"></div>
     </section>
     <section class="card"><h2>الزيارات السابقة</h2><ul class="list" id="vhist"></ul></section>
@@ -461,8 +537,9 @@ pre{background:var(--bg);border-radius:8px;padding:10px;font-size:13px;direction
 
 <section class="card" id="bk">
   <h2>البيانات</h2>
-  <p class="hint">البيانات محفوظة على الجهاز ده بس. انسخ نسخة احتياطية عشان تنقلها لجهاز تاني أو تحتفظ بيها.</p>
+  <p class="hint">البيانات محفوظة على الجهاز ده بس. نزّل نسخة احتياطية عشان تنقلها لجهاز تاني أو تحتفظ بيها.</p>
   <div class="bar">
+    <button class="btn main" id="bkd">تنزيل نسخة احتياطية (.json)</button>
     <button class="btn" id="bkc">نسخ نسخة احتياطية</button>
     <span class="btn file">استعادة من ملف .json<input type="file" id="bkf" accept=".json,.txt"></span>
     <button class="btn" id="fxre">إعادة تحميل مشتريات فودكس</button>
@@ -473,6 +550,7 @@ pre{background:var(--bg);border-radius:8px;padding:10px;font-size:13px;direction
   <div class="msg" id="bkm"></div>
 </section>
 </main>
+<div id="printarea"></div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -515,7 +593,7 @@ function sample(){
     inv:{from:addDays(today(),-30),to:today(),rows:{}},visits:[],acts:[],alerts:null,draft:null,sup:{items:[],suppliers:[]},pos:{range:"",tol:5,items:[]},ui:{tab:"buy",rcur:null,ch:"dine",vt:"new",scat:"all",pf:"all"}};
 }
 function norm(d){const s=sample();d=d&&typeof d=="object"?d:{};const o={...s,...d,sample:!!d.sample,set:{...s.set,...(d.set||{})},ui:{...s.ui,...(d.ui||{})},inv:{...s.inv,...(d.inv||{})}};
-  if(!o.sup||!Array.isArray(o.sup.items))o.sup={items:[],suppliers:[]};if(!o.pos||!Array.isArray(o.pos.items))o.pos={range:"",tol:5,items:[]};["mats","purch","recs","chans","visits","acts"].forEach(k=>{if(!Array.isArray(o[k]))o[k]=d[k]?[]:s[k]});if(!o.chans.find(c=>c.id=="dine"))o.chans.unshift({id:"dine",name:"داخل المطعم",comm:0,extra:0});o.inv.rows=o.inv.rows||{};
+  if(!o.sup||!Array.isArray(o.sup.items))o.sup={items:[],suppliers:[]};if(!o.pos||!Array.isArray(o.pos.items))o.pos={range:"",tol:5,items:[]};["mats","purch","recs","chans","visits","acts"].forEach(k=>{if(!Array.isArray(o[k]))o[k]=d[k]?[]:s[k]});if(!o.chans.find(c=>c.id=="dine"))o.chans.unshift({id:"dine",name:"داخل المطعم",comm:0,extra:0});o.inv.rows=o.inv.rows||{};if(!Array.isArray(o.waste))o.waste=[];o.ord={hist:14,days:3,safe:10,stock:{},...(o.ord||{})};o.ord.stock=o.ord.stock||{};
   o.recs.forEach(r=>{r.items=r.items||[];r.prices=r.prices||{}});return o}
 let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 D=D?norm(D):norm(JSON.parse(JSON.stringify(SEED)));
@@ -546,6 +624,7 @@ function packPrice(m){
   const q=w.reduce((a,p)=>a+p.qty,0),v=w.reduce((a,p)=>a+p.qty*p.price,0);
   return{p:v/q,s:`متوسط ${w.length} فاتورة`};
 }
+const unitPrice=m=>packPrice(m).p/(+m.pack||NaN);
 const cpbM=m=>{const p=packPrice(m).p;return m.pack>0&&p>=0&&F[m.unit]?p/(m.pack*F[m.unit])/((m.yield>0?m.yield:100)/100):NaN};
 function batch(r,seen=new Set()){if(seen.has(r.id))return{c:NaN,e:1};const s2=new Set(seen);s2.add(r.id);let c=0,e=0;r.items.forEach(it=>{const l=lineCost(it,s2);if(l.err)e++;else{c+=l.c;if(l.part)e++}});return{c,e}}
 const cpbR=(r,seen)=>{if(seen&&seen.has(r.id))return NaN;const b=batch(r,seen);const y=(+r.yq||0)*F[r.yu||"g"];return y>0?b.c/y:NaN};
@@ -997,9 +1076,9 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 }
 
 /* ---------- tabs ---------- */
-const TABS=["erp","buy","sup","opx","recs","price","menu","pos","rcmp","var","visit","pnl"];
+const TABS=["erp","buy","ord","sup","opx","recs","price","menu","pos","rcmp","var","waste","visit","pnl"];
 function show(t){D.ui.tab=t;document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab==t));TABS.forEach(x=>$("t-"+x).hidden=x!=t);
-  ({erp:rErp2,buy:rBuy,sup:rSup,opx:rOpx2,recs:rRecs,price:rPrice,menu:rMenu,pos:rPos,rcmp:rRcmp2,var:rVar,visit:rVisit,pnl:rPnl})[t]();upBar();save()}
+  ({erp:rErp2,buy:rBuy,ord:rOrd,waste:rWaste,sup:rSup,opx:rOpx2,recs:rRecs,price:rPrice,menu:rMenu,pos:rPos,rcmp:rRcmp2,var:rVar,visit:rVisit,pnl:rPnl})[t]();upBar();save()}
 
 /* ---------- purchases ---------- */
 function rBuy(){
@@ -1176,16 +1255,68 @@ function impPos(rows){
 /* ---------- theoretical vs actual ---------- */
 function varData(){const acc={};menuRecs().forEach(r=>use(r,(+r.sold||0)/(r.portions>0?r.portions:1),acc,new Set()));
   const f=D.inv.from,t=D.inv.to;const rows=D.mats.map(m=>{const inv=D.inv.rows[m.id]||{};const pu=D.purch.filter(p=>p.mat==m.id&&(!f||p.date>=f)&&(!t||p.date<=t)).reduce((a,p)=>a+p.qty*(+m.pack||0),0);
-    const theo=(acc[m.id]||0)/F[m.unit],o=num(inv.open),c=num(inv.close),act=isFinite(o)&&isFinite(c)?o+pu-c:NaN,vq=act-theo,gp=packPrice(m).p/(+m.pack||NaN);
-    return{m,pu,theo,o,c,act,vq,val:vq*gp,vp:theo>0?vq/theo*100:NaN,show:theo>0||pu>0||isFinite(o)||isFinite(c)}});
+    const wq=D.waste.filter(w=>w.mat==m.id&&(!f||w.date>=f)&&(!t||w.date<=t)).reduce((a,w)=>a+(+w.qty||0),0);
+    const theo=(acc[m.id]||0)/F[m.unit],o=num(inv.open),c=num(inv.close),act=isFinite(o)&&isFinite(c)?o+pu-c:NaN,vq=act-theo,uq=vq-wq,gp=unitPrice(m);
+    return{m,pu,wq,theo,o,c,act,vq,uq,val:vq*gp,uval:uq*gp,vp:theo>0?uq/theo*100:NaN,show:theo>0||pu>0||wq>0||isFinite(o)||isFinite(c)}});
   const sales=menuRecs().reduce((a,r)=>a+(+r.sold||0)*(+r.menu||0)/vatF(),0),tc=menuRecs().reduce((a,r)=>a+(+r.sold||0)*(r.menu>0?cost(r).c:0),0);
-  const vv=rows.reduce((a,x)=>a+(isFinite(x.val)?x.val:0),0);return{rows,sales,tc,vv}}
+  const vv=rows.reduce((a,x)=>a+(isFinite(x.val)?x.val:0),0),wv=rows.reduce((a,x)=>a+(isFinite(x.val)&&isFinite(x.uval)?x.val-x.uval:0),0);return{rows,sales,tc,vv,wv}}
 function rVar(){$("vf").value=D.inv.from||"";$("vt").value=D.inv.to||"";const d=varData();
-  $("vb").innerHTML=d.rows.filter(x=>x.show).map(x=>`<tr><td>${esc(x.m.name)}</td><td>${UL[x.m.unit]}</td><td class="w-num"><input data-io="${x.m.id}" data-f="open" type="number" step="any" inputmode="decimal" value="${esc(isFinite(x.o)?x.o:"")}"></td><td class="n">${fmt(x.pu)}</td><td class="w-num"><input data-io="${x.m.id}" data-f="close" type="number" step="any" inputmode="decimal" value="${esc(isFinite(x.c)?x.c:"")}"></td><td class="n" id="va${x.m.id}"></td><td class="n">${fmt(x.theo)}</td><td class="n" id="vq${x.m.id}"></td><td class="n" id="vv${x.m.id}"></td><td class="n" id="vp${x.m.id}"></td></tr>`).join("")||`<tr><td colspan="10" class="hint">دخّل المبيعات في "تحليل المنيو" عشان يظهر الاستهلاك النظري.</td></tr>`;
+  $("vb").innerHTML=d.rows.filter(x=>x.show).map(x=>`<tr><td>${esc(x.m.name)}</td><td>${UL[x.m.unit]}</td><td class="w-num"><input data-io="${x.m.id}" data-f="open" type="number" step="any" inputmode="decimal" value="${esc(isFinite(x.o)?x.o:"")}"></td><td class="n">${fmt(x.pu)}</td><td class="w-num"><input data-io="${x.m.id}" data-f="close" type="number" step="any" inputmode="decimal" value="${esc(isFinite(x.c)?x.c:"")}"></td><td class="n" id="va${x.m.id}"></td><td class="n">${fmt(x.theo)}</td><td class="n" id="vq${x.m.id}"></td><td class="n">${x.wq?fmt(x.wq):"—"}</td><td class="n" id="vu${x.m.id}"></td><td class="n" id="vv${x.m.id}"></td><td class="n" id="vp${x.m.id}"></td></tr>`).join("")||`<tr><td colspan="12" class="hint">دخّل المبيعات في "تحليل المنيو" عشان يظهر الاستهلاك النظري.</td></tr>`;
   upVar(d)}
-function upVar(d){d=d||varData();d.rows.forEach(x=>{const g=s=>$(s+x.m.id);if(!g("va"))return;g("va").textContent=fmt(x.act);g("vq").textContent=fmt(x.vq);g("vq").className="n "+(x.vq>0.0001?"high":"");g("vv").textContent=fmt(x.val);g("vp").textContent=pct(x.vp);g("vp").className="n "+(x.vp>3?"high":x.vp>1?"mid":"")});
+function upVar(d){d=d||varData();d.rows.forEach(x=>{const g=s=>$(s+x.m.id);if(!g("va"))return;g("va").textContent=fmt(x.act);g("vq").textContent=fmt(x.vq);g("vu").textContent=fmt(x.uq);g("vu").className="n "+(x.uq>0.0001?"high":"");g("vv").textContent=fmt(x.uval);g("vp").textContent=pct(x.vp);g("vp").className="n "+(x.vp>3?"high":x.vp>1?"mid":"")});
   const tf=d.sales?d.tc/d.sales*100:NaN,af=d.sales?(d.tc+d.vv)/d.sales*100:NaN;
-  $("vsum").innerHTML=`<div><small>صافي المبيعات (بدون ضريبة)</small><b>${sar(d.sales)}</b></div><div><small>تكلفة الطعام النظرية</small><b>${pct(tf)}</b></div><div class="big"><small>الفعلية (تقريبية)</small><b>${pct(af)}</b></div><div><small>قيمة الفرق</small><b class="${d.vv>0?"high":""}">${sar(d.vv)}</b></div>`}
+  $("vsum").innerHTML=`<div><small>صافي المبيعات (بدون ضريبة)</small><b>${sar(d.sales)}</b></div><div><small>تكلفة الطعام النظرية</small><b>${pct(tf)}</b></div><div class="big"><small>الفعلية (تقريبية)</small><b>${pct(af)}</b></div><div><small>قيمة الفرق · منها هدر مسجل ${sar(d.wv)}</small><b class="${d.vv>0?"high":""}">${sar(d.vv)}</b></div>`}
+
+/* ---------- waste ---------- */
+const WR=["انتهاء صلاحية","تلف في التخزين","خطأ في التحضير","مرتجع من العميل","فائض إنتاج","سقوط / كسر","أخرى"];
+const wval=w=>{const m=matId(w.mat);return m?(+w.qty||0)*unitPrice(m):NaN};
+const wasteRows=(f,t,b)=>D.waste.filter(w=>(!f||w.date>=f)&&(!t||w.date<=t)&&(!b||w.br==b)).map(w=>({w,m:matId(w.mat),v:wval(w)}));
+function rWaste(){
+  $("wml").innerHTML=D.mats.map(m=>`<option value="${esc(m.name)}">`).join("");
+  if(!$("wreason").options.length)$("wreason").innerHTML=WR.map(r=>`<option>${r}</option>`).join("");
+  if(!$("wdate").value)$("wdate").value=today();
+  const m=matBy($("wmat").value);$("wu").textContent=m?UL[m.unit]:"—";
+  const brs=[...new Set([...D.visits.map(v=>v.br),...D.waste.map(w=>w.br)].filter(Boolean))];
+  $("wbrl").innerHTML=brs.map(b=>`<option value="${esc(b)}">`).join("");
+  $("wbf").innerHTML=`<option value="">الكل</option>`+brs.map(b=>`<option${b==D.ui.wbf?" selected":""}>${esc(b)}</option>`).join("");
+  $("wf").value=D.ui.wf||addDays(today(),-30);$("wt").value=D.ui.wt||today();
+  const l=wasteRows($("wf").value,$("wt").value,D.ui.wbf).sort((a,b)=>a.w.date<b.w.date?1:-1),tot=l.reduce((a,x)=>a+(isFinite(x.v)?x.v:0),0);
+  const byR={},byM={};l.forEach(x=>{byR[x.w.reason]=(byR[x.w.reason]||0)+(isFinite(x.v)?x.v:0);const k=x.w.mat;if(!byM[k])byM[k]={m:x.m,q:0,v:0};byM[k].q+=+x.w.qty||0;byM[k].v+=isFinite(x.v)?x.v:0});
+  const rr=Object.entries(byR).sort((a,b)=>b[1]-a[1]),mm=Object.values(byM).sort((a,b)=>b.v-a.v);
+  $("wsum").innerHTML=`<div class="big"><small>قيمة الهدر في الفترة</small><b>${sar(tot)}</b></div><div><small>عدد التسجيلات</small><b>${l.length}</b></div><div><small>أكبر سبب</small><b style="font-size:20px">${rr.length?esc(rr[0][0]):"—"}</b></div>`;
+  $("wbyr").innerHTML=rr.map(([r,v])=>`<tr><td>${esc(r)}</td><td class="n">${sar(v)}</td><td style="width:40%"><div class="meter"><i style="width:${tot?v/tot*100:0}%;background:var(--acc)"></i></div></td></tr>`).join("")||`<tr><td colspan="3" class="hint">مفيش هدر في الفترة دي.</td></tr>`;
+  $("wbym").innerHTML=mm.slice(0,10).map(x=>`<tr><td>${esc(x.m?x.m.name:"—")}</td><td class="n">${fmt(x.q)} ${x.m?UL[x.m.unit]:""}</td><td class="n">${sar(x.v)}</td></tr>`).join("")||`<tr><td colspan="3" class="hint">—</td></tr>`;
+  $("wcount").textContent=l.length;
+  $("wlog").innerHTML=l.slice(0,300).map(x=>`<tr><td>${esc(x.w.date)}</td><td>${esc(x.m?x.m.name:"—")}${x.w.note?`<span class="src">${esc(x.w.note)}</span>`:""}</td><td class="n">${fmt(+x.w.qty)} ${x.m?UL[x.m.unit]:""}</td><td>${esc(x.w.reason)}</td><td>${esc(x.w.br||"—")}</td><td class="n">${fmt(x.v)}</td><td><button class="x" data-delw="${x.w.id}" aria-label="حذف">×</button></td></tr>`).join("")||`<tr><td colspan="7" class="hint">مفيش تسجيلات.</td></tr>`;
+}
+function wReport(){const f=$("wf").value,t=$("wt").value,l=wasteRows(f,t,D.ui.wbf),tot=l.reduce((a,x)=>a+(isFinite(x.v)?x.v:0),0);const byR={};l.forEach(x=>byR[x.w.reason]=(byR[x.w.reason]||0)+(isFinite(x.v)?x.v:0));
+  return[`*تقرير الهدر – جينجي${D.ui.wbf?" – "+D.ui.wbf:""}*`,`الفترة: ${f} إلى ${t}`,`الإجمالي: ${sar(tot)} (${l.length} تسجيل)`,"","*حسب السبب:*",...Object.entries(byR).sort((a,b)=>b[1]-a[1]).map(([r,v])=>`- ${r}: ${sar(v)}`),"","*التفاصيل:*",...l.sort((a,b)=>a.w.date<b.w.date?-1:1).map(x=>`- ${x.w.date} | ${x.m?x.m.name:"—"} ${fmt(+x.w.qty)} ${x.m?UL[x.m.unit]:""} | ${x.w.reason}${x.w.br?" | "+x.w.br:""} | ${sar(x.v)}`)].join("\n")}
+
+/* ---------- suggested orders ---------- */
+function ordData(){const O=D.ord,H=Math.max(1,+O.hist||14),cov=Math.max(1,+O.days||3),sf=(+O.safe||0)/100;const end=D.purch.reduce((a,p)=>p.date>a?p.date:a,"");const from=end?addDays(end,-(H-1)):"";
+  const real=p=>p.src=="foodics";
+  const rows=D.mats.map(m=>{const ps=D.purch.filter(p=>p.mat==m.id&&real(p)&&p.date>=from&&p.date<=end);const usage=ps.reduce((a,p)=>a+p.qty*(+m.pack||1),0),daily=usage/H,st=num(O.stock[m.id]),need=daily*cov*(1+sf),q=Math.max(0,need-(isFinite(st)?st:0));
+    const last=D.purch.filter(p=>p.mat==m.id&&real(p)).sort((a,b)=>a.date<b.date?1:-1)[0],qs=D.purch.filter(p=>p.mat==m.id&&!real(p)&&p.sup&&p.price>0).sort((a,b)=>a.price-b.price)[0];
+    const cheap=qs&&last&&qs.price<last.price*0.98?{s:qs.sup,save:(1-qs.price/last.price)*100}:null;
+    return{m,daily,st,need,q,sup:last&&last.sup?last.sup.replace(" · فودكس",""):"بدون مورد",cheap,v:q*unitPrice(m)}}).filter(x=>x.daily>0).sort((a,b)=>(b.v||0)-(a.v||0));
+  return{end,from,H,cov,rows}}
+const ordBySup=d=>{const g={};d.rows.filter(x=>x.q>0.0005).forEach(x=>(g[x.sup]=g[x.sup]||[]).push(x));return Object.entries(g).map(([s,l])=>({s,l,t:l.reduce((a,x)=>a+(isFinite(x.v)?x.v:0),0)})).sort((a,b)=>b.t-a.t)};
+const ordMsg=(s,l)=>[`*طلبية – ${s}*`,`مطعم جينجي · ${today()}`,"",...l.map(x=>`- ${x.m.name}: ${x.q<10?x.q.toFixed(2):Math.ceil(x.q)} ${UL[x.m.unit]}`),"","برجاء التأكيد على موعد التوريد."].join("\n");
+function rOrd(){const O=D.ord;$("ohist").value=O.hist;$("ocov").value=O.days;$("osafe").value=O.safe;const d=ordData(),q=key($("oq").value);
+  $("orange").textContent=d.end?`الاستهلاك محسوب من مشتريات ${d.from} إلى ${d.end} (${d.H} يوم).`:"مفيش مشتريات مسجلة.";
+  const rows=d.rows.filter(x=>!q||key(x.m.name).includes(q));
+  $("otb2").innerHTML=rows.map(x=>`<tr><td>${esc(x.m.name)}</td><td>${UL[x.m.unit]}</td><td class="n">${fmt(x.daily)}</td><td class="w-num"><input data-os="${x.m.id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(isFinite(x.st)?x.st:"")}" placeholder="0"></td><td class="n">${fmt(x.need)}</td><td class="n"><b class="${x.q>0.0005?"":"good"}">${x.q>0.0005?fmt(x.q):"كفاية"}</b></td><td>${esc(x.sup)}${x.cheap?`<span class="src good">أرخص عرض: ${esc(x.cheap.s)} (أوفر ${x.cheap.save.toFixed(0)}%)</span>`:""}</td><td class="n">${x.q>0.0005?sar(x.v):"—"}</td></tr>`).join("")||`<tr><td colspan="8" class="hint">مفيش مواد ليها استهلاك في الفترة دي.</td></tr>`;
+  const g=ordBySup(d),tot=g.reduce((a,x)=>a+x.t,0),n=g.reduce((a,x)=>a+x.l.length,0),filled=d.rows.filter(x=>isFinite(x.st)).length;
+  $("osum2").innerHTML=`<div class="big"><small>إجمالي الطلبية التقديرية</small><b>${sar(tot)}</b></div><div><small>أصناف محتاجة طلب</small><b>${n}</b></div><div><small>موردين</small><b>${g.length}</b></div><div><small>أصناف مكتوب مخزونها</small><b>${filled} / ${d.rows.length}</b></div>`;
+  $("osups").innerHTML=g.map(x=>`<div class="supbox"><div><b>${esc(x.s)}</b><small>${x.l.length} صنف · ${sar(x.t)}</small></div><button class="btn" data-osup="${esc(x.s)}">نسخ الطلبية (واتساب)</button></div>`).join("")||`<p class="hint">مفيش طلبيات مطلوبة بالأرقام الحالية.</p>`}
+
+/* ---------- visit print ---------- */
+function printVisit(d){const c=vcalc(d);
+  $("printarea").innerHTML=`<h1>تقرير زيارة فرع: ${esc(d.br||"—")}</h1><p>التاريخ: ${esc((d.dt||"").replace("T"," "))} · مدير الفرع: ${esc(d.mgr||"—")} · الزائر: ${esc(d.vis||"—")}</p><p><b>النتيجة: ${c.pct==null?"—":c.pct+"%"} (${c.cf.length?"مخالفة حرجة":grade(c.pct)})</b> · ✓ ${c.p} · ✗ ${c.f} · لا ينطبق ${c.n}</p>`
+    +S.map((s,i)=>`<h3>${s[0]}</h3><table>${s[1].map((q,j)=>{const id=i+"-"+j,v=d.st[id];return`<tr><td>${esc(q[0])}${q[1]?" (حرج)":""}</td><td style="width:110px" class="${v=="f"?"f":""}">${v=="p"?"✓ مطابق":v=="f"?"✗ غير مطابق":v=="n"?"لا ينطبق":"—"}</td><td style="width:35%">${esc(d.notes[id]||"")}</td></tr>`}).join("")}</table>`).join("")
+    +(d.sum&&d.sum.trim()?`<h3>ملاحظات عامة</h3><p>${esc(d.sum)}</p>`:"")+`<p style="margin-top:36px">توقيع مدير الفرع: ________________ &nbsp;&nbsp;&nbsp; توقيع الزائر: ________________</p>`;
+  window.print()}
+const dlf=(name,text,type)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 
 /* ---------- visits ---------- */
 const S=[
@@ -1220,7 +1351,7 @@ function vreport(d){const c=vcalc(d);const L=[`*تقرير زيارة فرع: ${
   if(fails.length){L.push("","*غير مطابق:*");S.forEach((s,i)=>{const fs=fails.filter(id=>id.split("-")[0]==i);if(fs.length){L.push(s[0]+":");fs.forEach(id=>L.push("- "+qtext(id)+(d.notes[id]?" ← "+d.notes[id]:"")))}})}
   if(d.sum&&d.sum.trim())L.push("","*ملاحظات عامة:*",d.sum.trim());return L.join("\n")}
 function rHist(){const h=[...D.visits].sort((a,b)=>a.dt<b.dt?1:-1);
-  $("vhist").innerHTML=h.length?h.map(v=>{const c=vcalc(v);return`<li><span class="sc" style="color:${c.pct==null?"var(--ink)":scol(c.pct,c.cf.length)}">${c.pct==null?"—":c.pct+"%"}</span><span class="info">${esc(v.br||"بدون اسم")}<small>${esc((v.dt||"").replace("T"," "))}${c.cf.length?" · مخالفة حرجة":""}</small></span><button class="sm" data-vopen="${v.id}">فتح</button><button class="sm" data-vcp="${v.id}">نسخ</button><button class="sm" data-vdel="${v.id}">حذف</button></li>`}).join(""):`<li class="hint">لسه مفيش زيارات محفوظة.</li>`}
+  $("vhist").innerHTML=h.length?h.map(v=>{const c=vcalc(v);return`<li><span class="sc" style="color:${c.pct==null?"var(--ink)":scol(c.pct,c.cf.length)}">${c.pct==null?"—":c.pct+"%"}</span><span class="info">${esc(v.br||"بدون اسم")}<small>${esc((v.dt||"").replace("T"," "))}${c.cf.length?" · مخالفة حرجة":""}</small></span><button class="sm" data-vopen="${v.id}">فتح</button><button class="sm" data-vcp="${v.id}">نسخ</button><button class="sm" data-vpr="${v.id}">طباعة</button><button class="sm" data-vdel="${v.id}">حذف</button></li>`}).join(""):`<li class="hint">لسه مفيش زيارات محفوظة.</li>`}
 const isLate=a=>a.status!="done"&&a.due&&a.due<today();
 function rActs(){const f=$("af").value,b=$("ab").value;let l=D.acts.filter(a=>(!b||a.br==b)&&(f=="all"||(f=="done"?a.status=="done":f=="late"?isLate(a):a.status!="done")));
   l.sort((x,y)=>(x.due||"9")<(y.due||"9")?-1:1);
@@ -1277,6 +1408,10 @@ document.addEventListener("change",e=>{const el=e.target;
   else if(el.id=="rt"){const r=cur();r.sub=el.value=="sub";if(r.sub&&!(r.yq>0)){r.yq=1000;r.yu="g"}rRecs();touch()}
   else if(el.id=="ryu"){cur().yu=el.value;upRec();touch()}
   else if(el.id=="vf"||el.id=="vt"){D.inv[el.id=="vf"?"from":"to"]=el.value;rVar();save()}
+  else if(el.id=="wmat"){const m=matBy(el.value);$("wu").textContent=m?UL[m.unit]:"—"}
+  else if(el.id=="wf"||el.id=="wt"||el.id=="wbf"){D.ui[el.id]=el.value;rWaste();save()}
+  else if(el.dataset.os){D.ord.stock[el.dataset.os]=el.value;save();rOrd()}
+  else if(el.id=="ohist"||el.id=="ocov"||el.id=="osafe"){const v=num(el.value);if(v>=0){D.ord[{ohist:"hist",ocov:"days",osafe:"safe"}[el.id]]=v;save();rOrd()}}
   else if(el.id=="af"||el.id=="ab")rActs();
   else if(el.dataset.pr2){const it=D.pos.items.find(x=>x.id==el.dataset.pr2);it.rec=el.value;syncSold();touch();rPos()}
   else if(el.id=="fbuy"||el.id=="frec"||el.id=="fsale"||el.id=="fsup"||el.id=="fpos"){const f=el.files[0];if(f)readFile(f,{fbuy:impBuy,frec:impRec,fsale:impSale,fsup:impSup,fpos:impPos}[el.id],{fbuy:"mbuy",frec:"mrec",fsale:"mmenu",fsup:"msup",fpos:"mpos"}[el.id]);el.value=""}
@@ -1288,6 +1423,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   else if(ds.copy)copy($(ds.copy).textContent,b.closest(".card").querySelector(".msg").id);
   else if(ds.dismiss){D.alerts=null;save();$("chg").innerHTML="";$("pchg").innerHTML=""}
   else if(ds.delm!=null){const m=D.mats[+ds.delm];D.mats.splice(+ds.delm,1);D.purch=D.purch.filter(p=>p.mat!=m.id);delete D.inv.rows[m.id];rBuy();touch()}
+  else if(ds.delw){D.waste=D.waste.filter(w=>w.id!=ds.delw);rWaste();save()}
+  else if(ds.vpr){const v=D.visits.find(x=>x.id==ds.vpr);if(v)printVisit(v)}
+  else if(ds.osup){const g=ordBySup(ordData()).find(x=>x.s==ds.osup);if(g)copy(ordMsg(g.s,g.l),"mord")}
   else if(ds.delp){D.purch=D.purch.filter(p=>p.id!=ds.delp);rBuy();touch()}
   else if(ds.dell!=null){cur().items.splice(+ds.dell,1);rRecs();touch()}
   else if(ds.delc!=null){const c=D.chans[+ds.delc];D.chans.splice(+ds.delc,1);D.recs.forEach(r=>delete r.prices[c.id]);rPrice();touch()}
@@ -1319,6 +1457,13 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
     case"cpt":{const ch=chan(D.ui.ch);const h=["الصنف","التكلفة","السعر المقترح","سعر البيع","العمولة","تكلفة الطعام %","ربح الحصة"];copy([`القناة: ${ch.name}`,h.join("\t"),...menuRecs().map(r=>{const x=chCalc(r,ch);return[r.name,fmt(x.c),fmt(x.sug),x.p>0?x.p:"",x.p>0?fmt(x.com):"",isFinite(x.fc)?x.fc.toFixed(1):"",x.p>0?fmt(x.pr):""].join("\t")})].join("\n"),"mpr")}break;
     case"vsave":saveVisit();break;
     case"vcopy":copy(vreport(D.draft),"vmsg");break;
+    case"vprint":printVisit(D.draft);break;
+    case"inst":if(window.__dp){window.__dp.prompt();window.__dp.userChoice.finally(()=>{window.__dp=null;$("inst").hidden=true})}break;
+    case"bkd":dlf(`جينجي-نسخة-${today()}.json`,JSON.stringify(D),"application/json");say("bkm","تم تنزيل النسخة الاحتياطية.");break;
+    case"wadd":{const m=matBy($("wmat").value),q=num($("wqty").value);if(!m||!(q>0))return say("mwaste","اختار مادة من القائمة واكتب الكمية.",1);D.waste.push({id:uid(),mat:m.id,date:$("wdate").value||today(),qty:q,reason:$("wreason").value,br:$("wbr").value.trim(),note:$("wnote").value.trim()});$("wqty").value="";$("wnote").value="";save();rWaste();say("mwaste",`اتسجل هدر ${fmt(q)} ${UL[m.unit]} ${m.name} بقيمة ${sar(q*unitPrice(m))}.`)}break;
+    case"wcp":copy(wReport(),"mwaste");break;
+    case"oclr":twice(b,"مسح المخزون المكتوب",()=>{D.ord.stock={};save();rOrd()});break;
+    case"ocpall":copy(ordBySup(ordData()).map(g=>ordMsg(g.s,g.l)).join("\n\n———\n\n")||"مفيش طلبيات.","mord");break;
     case"vreset":twice(b,"زيارة جديدة",()=>{const vis=D.draft.vis;D.draft=newDraft();D.draft.vis=vis;fillV();save();say("vmsg","بدأت زيارة جديدة.")});break;
     case"acp":{const l=D.acts.filter(a=>a.status!="done");const g={};l.forEach(a=>(g[a.br]=g[a.br]||[]).push(a));copy(["*الإجراءات التصحيحية المفتوحة*",...Object.entries(g).flatMap(([br,as])=>["",`*${br}*`,...as.map(a=>`- ${a.text}${a.note?" ← "+a.note:""}${a.owner?" | "+a.owner:""}${a.due?" | قبل "+a.due:""}${isLate(a)?" (متأخر)":""}`)])].join("\n"),"amsg")}break;
     case"fxre":{const n=fxMerge(true);show(D.ui.tab);say("bkm",`اتحمّلت ${n} فاتورة شراء من فودكس من جديد.`)}break;
@@ -1330,6 +1475,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
     case"clr":twice(b,"مسح كل البيانات",()=>{const s=sample();D={...s,sample:false,mats:[],purch:[],recs:[],visits:[],acts:[],sup:{items:[],suppliers:[]},pos:{range:"",tol:5,items:[]},chans:[s.chans[0]],set:D.set,draft:newDraft()};save();show(D.ui.tab);say("bkm","اتمسحت كل البيانات.")});break;
   }
 });
+$("oq").addEventListener("input",()=>rOrd());
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__dp=e;$("inst").hidden=false});
+addEventListener("appinstalled",()=>{$("inst").hidden=true});
+if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 fxInit();
 const fxn=fxMerge();
 show(TABS.includes(D.ui.tab)?D.ui.tab:"buy");
